@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProTasker - Advanced To-Do List</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .priority-urgent-important { border-left: 6px solid #a78bfa; } 
+        .priority-important-not-urgent { border-left: 6px solid #c4b5fd; } 
+        .priority-urgent-less-important { border-left: 6px solid #ddd6fe; } 
+        .priority-routine-maintenance { border-left: 6px solid #ede9fe; }
+        
+        .task-card { transition: all 0.2s ease-in-out; }
+        .task-card:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(167, 139, 250, 0.2); }
+    </style>
+</head>
+<body class="bg-indigo-50 text-slate-900 transition-colors duration-300">
+
+<div id="app" class="max-w-4xl mx-auto p-4 md:p-6">
+    <header class="flex justify-between items-center mb-8">
+        <h1 class="text-3xl font-bold text-indigo-900">ProTasker</h1>
+        <div id="progress" class="text-sm font-semibold text-indigo-700"></div>
+        <button id="themeToggle" class="p-2 bg-indigo-200 rounded-full hover:bg-indigo-300 transition-all">🌙</button>
+    </header>
+
+    <section class="bg-white p-6 rounded-2xl shadow-sm mb-8 border border-indigo-100">
+        <form id="taskForm" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <input type="text" id="title" placeholder="Task Title" class="p-3 border border-indigo-200 rounded-xl focus:ring-2 focus:ring-indigo-300 outline-none" required>
+            <input type="text" id="description" placeholder="Task Description" class="p-3 border border-indigo-200 rounded-xl focus:ring-2 focus:ring-indigo-300 outline-none">
+            <input type="datetime-local" id="dueDate" class="p-3 border border-indigo-200 rounded-xl focus:ring-2 focus:ring-indigo-300 outline-none">
+            <select id="category" class="p-3 border border-indigo-200 rounded-xl focus:ring-2 focus:ring-indigo-300 outline-none">
+                <option value="Work">Work</option>
+                <option value="Personal">Personal</option>
+                <option value="Study">Study</option>
+                <option value="Shopping">Shopping</option>
+                <option value="Health">Health & Fitness</option>
+                <option value="Finance">Finance</option>
+                <option value="Projects">Side Projects</option>
+                <option value="Hobbies">Hobbies</option>
+                <option value="Home">Home Maintenance</option>
+            </select>
+            <select id="priority" class="p-3 border border-indigo-200 rounded-xl focus:ring-2 focus:ring-indigo-300 outline-none">
+                <option value="Urgent & Important">🟣 Urgent & Important</option>
+                <option value="Important but Not Urgent">💜 Important but Not Urgent</option>
+                <option value="Urgent & Less Important">💠 Urgent & Less Important</option>
+                <option value="Routine / Maintenance">🧊 Routine / Maintenance</option>
+            </select>
+            <button type="submit" class="md:col-span-2 bg-indigo-500 text-white p-3 rounded-xl hover:bg-indigo-600 active:scale-95 transition-all font-semibold">Add Task</button>
+        </form>
+    </section>
+
+    <section>
+        <input type="text" id="search" placeholder="Search tasks..." class="w-full p-3 mb-4 border border-indigo-200 rounded-2xl focus:ring-2 focus:ring-indigo-300 outline-none" oninput="renderTasks()">
+        <div id="taskList" class="space-y-4"></div>
+    </section>
+</div>
+
+<script>
+    let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+
+    const renderTasks = () => {
+        const query = document.getElementById('search').value.toLowerCase();
+        const taskList = document.getElementById('taskList');
+        const progress = document.getElementById('progress');
+        taskList.innerHTML = '';
+        
+        const filtered = tasks.filter(t => t.title.toLowerCase().includes(query));
+        const completed = filtered.filter(t => t.completed).length;
+        progress.innerText = `Progress: ${completed}/${filtered.length} tasks completed`;
+
+        filtered.forEach((task, index) => {
+            const taskEl = document.createElement('div');
+            const priorityClass = task.priority.replace(/\s+/g, '-').replace(/[&]/g, '').toLowerCase();
+            taskEl.className = `task-card bg-white p-5 rounded-2xl shadow-sm border-l-8 flex items-center justify-between priority-${priorityClass}`;
+            taskEl.innerHTML = `
+                <div>
+                    <h3 class="font-bold text-lg ${task.completed ? 'line-through text-slate-400' : 'text-slate-800'}">${task.title}</h3>
+                    <p class="text-sm text-slate-500">${task.description || ''}</p>
+                    <p class="text-xs text-indigo-600 font-medium">${task.category} | ${new Date(task.dueDate).toLocaleString()}</p>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="toggleTask(${index})" class="p-2 rounded-full text-indigo-500 hover:bg-indigo-50 transition-all">✔</button>
+                    <button onclick="editTask(${index})" class="p-2 rounded-full text-indigo-400 hover:bg-indigo-50 transition-all">✎</button>
+                    <button onclick="deleteTask(${index})" class="p-2 rounded-full text-slate-400 hover:bg-red-50 hover:text-red-500 transition-all">🗑</button>
+                </div>
+            `;
+            taskList.appendChild(taskEl);
+        });
+        localStorage.setItem('tasks', JSON.stringify(tasks));
+    };
+
+    document.getElementById('taskForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        tasks.push({
+            title: document.getElementById('title').value,
+            description: document.getElementById('description').value,
+            dueDate: document.getElementById('dueDate').value,
+            category: document.getElementById('category').value,
+            priority: document.getElementById('priority').value,
+            completed: false
+        });
+        renderTasks();
+        e.target.reset();
+    });
+
+    const toggleTask = (index) => {
+        tasks[index].completed = !tasks[index].completed;
+        renderTasks();
+    };
+
+    const editTask = (index) => {
+        const task = tasks[index];
+        const newTitle = prompt("Edit Title:", task.title);
+        if(newTitle) {
+            tasks[index].title = newTitle;
+            renderTasks();
+        }
+    };
+
+    const deleteTask = (index) => {
+        if(confirm('Are you sure you want to delete this task?')) {
+            tasks.splice(index, 1);
+            renderTasks();
+        }
+    };
+
+    document.getElementById('themeToggle').addEventListener('click', () => {
+        document.body.classList.toggle('bg-slate-900');
+        document.body.classList.toggle('text-white');
+    });
+
+    renderTasks();
+</script>
+</body>
+</html>
